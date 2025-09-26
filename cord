@@ -1,0 +1,108 @@
+# Part 0: Install Required Libraries (run in terminal if not installed)
+# pip install pandas matplotlib seaborn streamlit wordcloud
+
+# Part 1: Data Loading and Basic Exploration
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from wordcloud import WordCloud
+
+# Load metadata.csv
+df = pd.read_csv('metadata.csv')
+
+# Inspect the data
+print("DataFrame shape:", df.shape)
+print(df.info())
+print(df.head())
+
+# Check missing values
+print("Missing values per column:")
+print(df.isnull().sum())
+
+# Generate basic statistics for numerical columns
+print(df.describe())
+
+# Part 2: Data Cleaning and Preparation
+
+# Convert publish_time to datetime
+df['publish_time'] = pd.to_datetime(df['publish_time'], errors='coerce')
+
+# Extract year for time-based analysis
+df['year'] = df['publish_time'].dt.year
+
+# Create a new column: abstract word count
+df['abstract_word_count'] = df['abstract'].fillna('').apply(lambda x: len(x.split()))
+
+# Drop columns with too many missing values (if needed)
+columns_to_drop = [col for col in df.columns if df[col].isnull().sum() / len(df) > 0.7]
+df_clean = df.drop(columns=columns_to_drop)
+
+# Handle remaining missing values
+df_clean.fillna({'journal':'Unknown', 'source_x':'Unknown'}, inplace=True)
+
+# Part 3: Data Analysis and Visualization
+
+# 1️⃣ Count papers by publication year
+year_counts = df_clean['year'].value_counts().sort_index()
+plt.figure(figsize=(8,5))
+sns.barplot(x=year_counts.index, y=year_counts.values, palette='viridis')
+plt.title("Number of Publications by Year")
+plt.xlabel("Year")
+plt.ylabel("Number of Papers")
+plt.show()
+
+# 2️⃣ Top journals publishing COVID-19 research
+top_journals = df_clean['journal'].value_counts().head(10)
+plt.figure(figsize=(10,5))
+sns.barplot(x=top_journals.values, y=top_journals.index, palette='magma')
+plt.title("Top 10 Journals by Number of Publications")
+plt.xlabel("Number of Papers")
+plt.ylabel("Journal")
+plt.show()
+
+# 3️⃣ Word cloud of paper titles
+title_text = ' '.join(df_clean['title'].dropna().tolist())
+wordcloud = WordCloud(width=800, height=400, background_color='white').generate(title_text)
+plt.figure(figsize=(15,7))
+plt.imshow(wordcloud, interpolation='bilinear')
+plt.axis('off')
+plt.title("Word Cloud of Paper Titles")
+plt.show()
+
+# 4️⃣ Distribution of papers by source
+source_counts = df_clean['source_x'].value_counts()
+plt.figure(figsize=(8,5))
+sns.barplot(x=source_counts.index, y=source_counts.values, palette='cool')
+plt.title("Distribution of Papers by Source")
+plt.xlabel("Source")
+plt.ylabel("Number of Papers")
+plt.xticks(rotation=45)
+plt.show()
+
+# Part 4: Streamlit Application (save as app.py)
+import streamlit as st
+
+st.title("CORD-19 Data Explorer")
+st.write("Interactive exploration of COVID-19 research papers")
+
+# Interactive year selection
+year_min = int(df_clean['year'].min())
+year_max = int(df_clean['year'].max())
+selected_year = st.slider("Select year", year_min, year_max, (year_min, year_max))
+
+filtered_df = df_clean[(df_clean['year'] >= selected_year[0]) & (df_clean['year'] <= selected_year[1])]
+
+st.write(f"Number of papers published between {selected_year[0]} and {selected_year[1]}:", filtered_df.shape[0])
+st.dataframe(filtered_df[['title', 'journal', 'authors', 'year']].head(10))
+
+# Plot publications by year
+year_counts_filtered = filtered_df['year'].value_counts().sort_index()
+st.bar_chart(year_counts_filtered)
+
+# Part 5: Documentation and Reflection
+# Include comments in code explaining each step
+# Reflect on insights: 
+# - Set of journals leading COVID-19 research
+# - Trends over time in publications
+# - Frequent keywords in titles
+# - Data cleaning challenges with missing abstracts or dates
